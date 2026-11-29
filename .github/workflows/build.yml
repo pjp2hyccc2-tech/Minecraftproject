@@ -179,9 +179,9 @@ jobs:
       - name: Check that the shader pack was really in use
         if: matrix.shader
         run: |
-          grep -n "Using shaderpack\|shaderpack\|Shader pack\|\[Oculus\]\|\[Iris\]" client-demo.log | cut -c1-300 | head -n 60 || true
+          grep -n "\[Oculus/\]" client-demo.log | cut -c1-300 | head -n 80 || true
           grep -q "Using shaderpack: KeibaCraftShaders" client-demo.log
-          if grep -q "Failed to create shader rendering pipeline\|Failed to compile shaders\|disabling shaders\|Failed to load the shaderpack" client-demo.log; then
+          if grep -q "/ERROR\] \[Oculus\|Failed to create shader rendering pipeline\|Failed to compile shaders\|disabling shaders\|Failed to load the shaderpack\|pre-processing failed" client-demo.log; then
             echo "The shader pack did not load cleanly"
             exit 1
           fi

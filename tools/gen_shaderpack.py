@@ -129,7 +129,27 @@ def write(path, text):
         f.write(text)
 
 
+def check_properties():
+    """.properties に ASCII 以外の文字 (日本語のコメントなど) が無いことを確かめる。
+
+    Iris / Oculus は .properties を Latin-1 として読み、C のプリプロセッサにかける。
+    日本語があると文字の途中で行が切れたと見なされ、そこから下の設定が無視されることがある
+    (実際に block.properties の後半のブロック番号が効かなくなった)。
+    """
+    bad = []
+    for name in sorted(os.listdir(ROOT)):
+        if not name.endswith(".properties"):
+            continue
+        with open(os.path.join(ROOT, name), "rb") as f:
+            for number, line in enumerate(f.read().split(b"\n"), 1):
+                if any(byte > 126 for byte in line):
+                    bad.append("%s:%d" % (name, number))
+    if bad:
+        raise SystemExit(".properties は ASCII だけで書いてください: " + ", ".join(bad))
+
+
 def main():
+    check_properties()
     count = 0
     for folder, dim in DIMENSIONS.items():
         for name, (source, defines) in PROGRAMS.items():
