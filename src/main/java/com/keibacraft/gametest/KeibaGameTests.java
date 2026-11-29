@@ -127,6 +127,8 @@ public final class KeibaGameTests {
         require(gate != null, "starting gate could not be created");
         gate.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
         require(level.addFreshEntity(gate), "starting gate could not be added to the world");
+        // レースが管理していない発馬機は自動で片づけられるので、テストの間は管理中として登録しておく
+        RaceManager.manage(gate.getUUID());
 
         CompoundTag tag = horse.saveWithoutId(new CompoundTag());
         RacehorseEntity copy = ModEntities.RACEHORSE.get().create(level);
@@ -139,10 +141,11 @@ public final class KeibaGameTests {
 
         helper.runAfterDelay(60L, () -> {
             require(horse.isAlive(), "racehorse disappeared after 3 seconds");
-            require(gate.isAlive(), "starting gate disappeared after 3 seconds");
+            require(gate.isAlive(), "a managed starting gate disappeared after 3 seconds");
+            require(!jockey.isAlive(), "a jockey without a race should have left by itself");
             log("entities OK: " + horse.getHorseName() + " " + horse.getCoat().label + " speed " + horse.getStats().speed);
+            RaceManager.unmanage(gate.getUUID());
             horse.discard();
-            jockey.discard();
             gate.discard();
             helper.succeed();
         });

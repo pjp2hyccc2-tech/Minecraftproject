@@ -1,18 +1,31 @@
-# GitHub に置くだけで MOD の jar を自動で作り、本物の Minecraft サーバーの中でテストするための設定。
-# リポジトリの「Actions」タブ → 一番上の実行結果 → 下の「Artifacts」から jar をダウンロードできる。
+# GitHub に置くだけで MOD の jar を自動で作り、本物の Minecraft の中でテストするための設定。
+# リポジトリの「Actions」タブ → 一番上の実行結果 → 下の「Artifacts」から jar やスクリーンショットをダウンロードできる。
 name: Build
 
 on:
   push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # ---------------------------------------------------------------------------------------------
+  # jar のビルドと、画面なしサーバーでのテスト
+  # ---------------------------------------------------------------------------------------------
   build:
+    name: Build and server tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -28,32 +41,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # gradlew は services.gradle.org から Gradle を取得するが、転送先がタイムアウトすることがあるので、
-      # 同じ Gradle 8.8 をミラーからも取得できるようにしておく (公式のチェックサムで検証する)。
       - name: Install Gradle 8.8 (mirrors, checksum verified)
-        run: |
-          GRADLE_VERSION=8.8
-          SHA256=a4b4158601f8636cdeeab09bd76afb640030bb5b144aafe261a5e8af027dc612
-          DEST="$HOME/gradle-dist"
-          mkdir -p "$DEST"
-          for url in \
-            "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" \
-            "https://downloads.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" \
-            "https://mirrors.cloud.tencent.com/gradle/gradle-$GRADLE_VERSION-bin.zip" \
-            "https://mirrors.huaweicloud.com/gradle/gradle-$GRADLE_VERSION-bin.zip"; do
-            for attempt in 1 2; do
-              echo "Trying $url (attempt $attempt)"
-              if curl -fsSL --connect-timeout 20 --max-time 300 -o "$DEST/gradle.zip" "$url" \
-                  && echo "$SHA256  $DEST/gradle.zip" | sha256sum -c -; then
-                unzip -q "$DEST/gradle.zip" -d "$DEST"
-                echo "$DEST/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
-                exit 0
-              fi
-              sleep 10
-            done
-          done
-          echo "Could not download Gradle $GRADLE_VERSION from any mirror"
-          exit 1
+        run: bash .github/scripts/install-gradle.sh
 
       - name: Build the mod jar
         run: gradle build --no-daemon --stacktrace
@@ -94,6 +83,114 @@ jobs:
           name: reports-and-logs
           path: |
             build/reports/
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------------------------
+  # 画面つきの確認: 仮想ディスプレイの上で本物のゲーム画面を起動し、ワールドを作って競馬場を建て、
+  # レースを 1 回行いながらスクリーンショットを撮る (描画・画面表示・馬券の画面など、クライアント側の確認)。
+  # ---------------------------------------------------------------------------------------------
+  client-demo:
+    name: Client demo (real game window)
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Gradle 8.8 (mirrors, checksum verified)
+        run: bash .github/scripts/install-gradle.sh
+
+      - name: Install a virtual display and software OpenGL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 imagemagick
+
+      # 初回起動の案内やチュートリアルを出さず、日本語表示・遠くまで描画する設定にしておく
+      - name: Prepare game options
+        run: |
+          mkdir -p run
+          printf '%s\n' \
+            'version:3465' \
+            'onboardAccessibility:false' \
+            'tutorialStep:none' \
+            'pauseOnLostFocus:false' \
+            'skipMultiplayerWarning:true' \
+            'joinedFirstServer:true' \
+            'lang:ja_jp' \
+            'renderDistance:16' \
+            'simulationDistance:10' \
+            'maxFps:60' \
+            'soundCategory_master:0.0' \
+            > run/options.txt
+
+      - name: Run the client demo
+        shell: bash
+        timeout-minutes: 35
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" gradle runClient -PkeibaDemo --no-daemon --stacktrace 2>&1 | tee client-demo.log
+          grep -q "\[KEIBA-CI\] demo: finished OK" client-demo.log
+
+      - name: Show crash reports and the end of the game log
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for f in run/crash-reports/*; do
+            echo "===== $f ====="
+            head -n 400 "$f"
+          done
+          if [ -f run/logs/latest.log ]; then
+            echo "===== run/logs/latest.log (last 300 lines) ====="
+            tail -n 300 run/logs/latest.log
+          fi
+
+      # 成果物をダウンロードできない環境でも見られるように、縮小した画像をログにも書き出す。
+      - name: Export screenshots into the log
+        if: always()
+        run: |
+          shopt -s nullglob
+          mkdir -p shots
+          for f in run/screenshots/keiba_*.png; do
+            name="$(basename "${f%.png}").jpg"
+            if ! convert "$f" -resize '960x960>' -quality 82 "shots/$name"; then
+              name="$(basename "$f")"
+              cp "$f" "shots/$name"
+            fi
+            echo "KEIBA_SHOT_NAME=$name"
+            echo "KEIBA_SHOT_SHA256=$(sha256sum "shots/$name" | cut -d' ' -f1)"
+            echo "----- BEGIN KEIBA SHOT $name -----"
+            base64 -w 120 "shots/$name"
+            echo "----- END KEIBA SHOT $name -----"
+          done
+          echo "KEIBA_SHOT_COUNT=$(ls shots | wc -l)"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-demo-screenshots
+          path: run/screenshots/
+          if-no-files-found: ignore
+
+      - name: Upload client logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-demo-logs
+          path: |
+            client-demo.log
             run/logs/
             run/crash-reports/
           if-no-files-found: ignore

@@ -38,6 +38,15 @@ minecraft {
 
         client {
             property 'forge.enabledGameTestNamespaces', mod_id
+
+            // CI の「画面つき自動確認」用:  gradle runClient -PkeibaDemo
+            // com.keibacraft.gametest.ClientDemo がワールドを作って競馬場を建て、レースを 1 回行い、
+            // 場面ごとのスクリーンショットを run/screenshots に保存してからゲームを終了する。
+            if (project.hasProperty('keibaDemo')) {
+                property 'keibacraft.ciDemo', 'true'
+                property 'forge.logging.console.level', 'info'
+                args '--width', '1280', '--height', '720'
+            }
         }
 
         server {
