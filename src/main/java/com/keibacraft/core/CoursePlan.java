@@ -531,9 +531,14 @@ public final class CoursePlan {
         return new double[]{uf + dir * 8.0, (Rc + 2 + A1 - 2) / 2.0};
     }
 
-    /** スタンド2階デッキ上の位置 {u, y, v} (y は地面ブロックからの相対) */
+    /**
+     * スタンド2階デッキ上の位置 {u, y, v} (y は地面ブロックからの相対)。
+     * 屋根の柱 (スタンドの端から 16 ブロックごと) が正面に来ないよう、ゴール板にいちばん近い「柱と柱の中間」にする。
+     */
     public int[] deckSpot() {
-        return new int[]{uf, rows + 1, v0 + rows + 2};
+        int su0 = uf - SW;
+        int u = Math.min(su0 + 16 * (SW / 16) + 8, uf + SW - 2);
+        return new int[]{u, rows + 1, v0 + rows + 2};
     }
 
     /** 設計図全体の列の数 */

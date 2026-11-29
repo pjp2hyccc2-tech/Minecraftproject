@@ -45,7 +45,14 @@ minecraft {
             if (project.hasProperty('keibaDemo')) {
                 property 'keibacraft.ciDemo', 'true'
                 property 'forge.logging.console.level', 'info'
-                args '--width', '1280', '--height', '720'
+                args '--width', (project.findProperty('keibaDemoWidth') ?: '1280').toString(),
+                        '--height', (project.findProperty('keibaDemoHeight') ?: '720').toString()
+            }
+            // 影MOD (Embeddium + Oculus) も読み込んで確認するとき:  gradle runClient -PkeibaDemo -PkeibaShaderDemo
+            // 配布されている MOD の Mixin を、開発環境の名前で動かすための設定。
+            if (project.hasProperty('keibaShaderDemo')) {
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             }
         }
 
@@ -64,10 +71,28 @@ minecraft {
 
 repositories {
     // ForgeGradle が Forge の Maven と Maven Central を自動で追加する
+
+    // 影MOD の確認 (-PkeibaShaderDemo) のときだけ、Embeddium と Oculus を Modrinth から取得する。
+    // MOD 本体のビルドには使わない。
+    if (project.hasProperty('keibaShaderDemo')) {
+        maven {
+            name = 'Modrinth'
+            url = 'https://api.modrinth.com/maven'
+            content {
+                includeGroup 'maven.modrinth'
+            }
+        }
+    }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // PC に入れたものと同じ版 (CurseForge の keiba インスタンス) で、専用シェーダーパックの動作を確認する
+    if (project.hasProperty('keibaShaderDemo')) {
+        runtimeOnly fg.deobf('maven.modrinth:embeddium:0.3.31+mc1.20.1')
+        runtimeOnly fg.deobf('maven.modrinth:oculus:1.20.1-1.8.0')
+    }
 }
 
 tasks.named('jar', Jar).configure {

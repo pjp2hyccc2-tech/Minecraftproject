@@ -90,11 +90,30 @@ jobs:
   # ---------------------------------------------------------------------------------------------
   # 画面つきの確認: 仮想ディスプレイの上で本物のゲーム画面を起動し、ワールドを作って競馬場を建て、
   # レースを 1 回行いながらスクリーンショットを撮る (描画・画面表示・馬券の画面など、クライアント側の確認)。
+  #   client … MOD だけの状態
+  #   shader … Embeddium + Oculus を入れ、専用シェーダーパック (影MOD) を有効にした状態
   # ---------------------------------------------------------------------------------------------
   client-demo:
-    name: Client demo (real game window)
+    name: ${{ matrix.title }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: client
+            title: Client demo (real game window)
+            gradle_args: ''
+            render_distance: 16
+            shader: false
+            experimental: false
+          - id: shader
+            title: Shader pack check (Embeddium + Oculus)
+            gradle_args: '-PkeibaShaderDemo -PkeibaDemoWidth=854 -PkeibaDemoHeight=480'
+            render_distance: 10
+            shader: true
+            experimental: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -114,7 +133,7 @@ jobs:
       - name: Install a virtual display and software OpenGL
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 imagemagick
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 imagemagick zip
 
       # 初回起動の案内やチュートリアルを出さず、日本語表示・遠くまで描画する設定にしておく
       - name: Prepare game options
@@ -128,20 +147,44 @@ jobs:
             'skipMultiplayerWarning:true' \
             'joinedFirstServer:true' \
             'lang:ja_jp' \
-            'renderDistance:16' \
+            'renderDistance:${{ matrix.render_distance }}' \
             'simulationDistance:10' \
             'maxFps:60' \
-            'soundCategory_master:0.0' \
             > run/options.txt
 
+      # 配布しているものと同じ形 (zip) のシェーダーパックを入れて、最初から有効にしておく
+      - name: Prepare the shader pack
+        if: matrix.shader
+        run: |
+          mkdir -p run/shaderpacks run/config
+          (cd shaderpack/KeibaCraftShaders && zip -qr "$GITHUB_WORKSPACE/run/shaderpacks/KeibaCraftShaders.zip" .)
+          unzip -l run/shaderpacks/KeibaCraftShaders.zip | tail -n 1
+          printf '%s\n' \
+            'enableShaders=true' \
+            'shaderPack=KeibaCraftShaders.zip' \
+            'disableUpdateMessage=true' \
+            > run/config/oculus.properties
+
+      # 音の出力先がない環境なので、OpenAL には「出力なし」の装置を使わせる (効果音の読み込みまでは確認できる)
       - name: Run the client demo
         shell: bash
-        timeout-minutes: 35
+        timeout-minutes: 45
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
         run: |
-          xvfb-run -a -s "-screen 0 1920x1080x24" gradle runClient -PkeibaDemo --no-daemon --stacktrace 2>&1 | tee client-demo.log
+          xvfb-run -a -s "-screen 0 1920x1080x24" gradle runClient -PkeibaDemo ${{ matrix.gradle_args }} --no-daemon --stacktrace 2>&1 | tee client-demo.log
           grep -q "\[KEIBA-CI\] demo: finished OK" client-demo.log
+
+      - name: Check that the shader pack was really in use
+        if: matrix.shader
+        run: |
+          grep -n "Using shaderpack\|shaderpack\|Shader pack\|\[Oculus\]\|\[Iris\]" client-demo.log | cut -c1-300 | head -n 60 || true
+          grep -q "Using shaderpack: KeibaCraftShaders" client-demo.log
+          if grep -q "Failed to create shader rendering pipeline\|Failed to compile shaders\|disabling shaders\|Failed to load the shaderpack" client-demo.log; then
+            echo "The shader pack did not load cleanly"
+            exit 1
+          fi
 
       - name: Show crash reports and the end of the game log
         if: failure()
@@ -180,7 +223,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: client-demo-screenshots
+          name: ${{ matrix.id }}-demo-screenshots
           path: run/screenshots/
           if-no-files-found: ignore
 
@@ -188,7 +231,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: client-demo-logs
+          name: ${{ matrix.id }}-demo-logs
           path: |
             client-demo.log
             run/logs/

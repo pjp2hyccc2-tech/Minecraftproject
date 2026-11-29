@@ -41,6 +41,8 @@ import java.util.Random;
  * <p>タイトル画面まで来たらスーパーフラットのワールドを作り、実際のコマンドで競馬場を建てて、
  * 全景 → スタンド → パドック → 馬券の画面 → ゲート → レース → 結果 → 騎乗、と自動で場面を進めながら
  * スクリーンショットを撮り、最後にゲームを終了する。ふつうに遊ぶときは何もしない。</p>
+ *
+ * <p>場面の待ち時間はサーバーの tick で数える (描画が遅い環境でも、レースの進行とずれないようにするため)。</p>
  */
 @Mod.EventBusSubscriber(modid = KeibaCraft.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClientDemo {
@@ -51,12 +53,17 @@ public final class ClientDemo {
     private static boolean worldRequested;
     private static int titleTicks;
     private static int stage;
-    private static int wait;
+    private static int waitUntil;
+    private static int stageFrames;
     private static int idle;
     private static int total;
+    private static int frames;
+    private static long startNanos;
     private static int shots;
-    private static int raceShots;
-    private static int sinceRaceShot;
+    private static int earlyShots;
+    private static int finalShots;
+    private static int lastRaceShot;
+    private static boolean finishShot;
     private static boolean quitting;
 
     // サーバー側 (統合サーバーのスレッド) から書き、クライアント側で読む
@@ -65,6 +72,8 @@ public final class ClientDemo {
     private static volatile boolean building = true;
     private static volatile String phase = "";
     private static volatile boolean horsesNear;
+    private static volatile boolean anyFinished;
+    private static volatile double leaderRemaining = 99999.0D;
     private static volatile Racecourse course;
     private static volatile RaceSession session;
     private static volatile RacehorseEntity mount;
@@ -77,12 +86,17 @@ public final class ClientDemo {
     }
 
     @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (ENABLED && event.phase == TickEvent.Phase.END) frames++;
+    }
+
+    @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (!ENABLED || event.phase != TickEvent.Phase.END || quitting) return;
         Minecraft mc = Minecraft.getInstance();
         IntegratedServer server = mc.getSingleplayerServer();
         if (mc.player == null || mc.level == null || server == null) {
-            if (++idle > 20 * 300) {
+            if (++idle > 20 * 600) {
                 quit(mc, "FAILED: never entered a world");
                 return;
             }
@@ -98,8 +112,11 @@ public final class ClientDemo {
             }
             return;
         }
-        total++;
-        if (total > 20 * 900) {
+        if (total++ == 0) {
+            startNanos = System.nanoTime();
+            frames = 0;
+        }
+        if (System.nanoTime() - startNanos > 20L * 60L * 1_000_000_000L) {
             quit(mc, "FAILED: the demo took too long (stage " + stage + ")");
             return;
         }
@@ -130,6 +147,10 @@ public final class ClientDemo {
     }
 
     private static void quit(Minecraft mc, String message) {
+        double seconds = (System.nanoTime() - startNanos) / 1.0e9D;
+        if (startNanos != 0L && seconds > 1.0D) {
+            log(String.format("average %.1f frames per second over %.0f seconds", frames / seconds, seconds));
+        }
         log(message);
         quitting = true;
         mc.options.keyUp.setDown(false);
@@ -183,14 +204,15 @@ public final class ClientDemo {
         sp.teleportTo(level, x, y, z, yaw, pitch);
     }
 
-    private static void next(int ticks) {
+    /** 次の場面へ。サーバーの tick で ticks だけ待ち、そのあいだに画面が何回か描かれるのも待つ */
+    private static void next(IntegratedServer server, int ticks) {
         stage++;
-        wait = ticks;
+        waitUntil = server.getTickCount() + ticks;
+        stageFrames = frames;
     }
 
     private static void step(Minecraft mc, IntegratedServer server) {
-        if (wait > 0) {
-            wait--;
+        if (server.getTickCount() < waitUntil || frames - stageFrames < 3) {
             return;
         }
         if (!serverReady && stage > 0) {
@@ -214,7 +236,7 @@ public final class ClientDemo {
                     course = c;
                     log("course " + c.name + " at " + c.cx + ", " + c.gy + ", " + c.cz);
                 });
-                next(20);
+                next(server, 20);
                 return;
             }
             case 1: {
@@ -222,8 +244,7 @@ public final class ClientDemo {
                 poll(server);
                 if (!building) {
                     log("course built (" + total + " client ticks after joining)");
-                    serverReady = true;
-                    next(5);
+                    next(server, 5);
                 }
                 return;
             }
@@ -242,7 +263,7 @@ public final class ClientDemo {
                     float pitch = (float) Math.toDegrees(Math.atan2(height, back - p.minV));
                     lookFrom(server, cam[0], c.groundTopY() + height, cam[1], centre[0], centre[1], pitch);
                 });
-                next(300);
+                next(server, 360);
                 return;
             }
             case 3: {
@@ -255,7 +276,7 @@ public final class ClientDemo {
                     BlockPos pos = c.toWorld(deck[0], deck[1], deck[2]);
                     player(server).teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, c.worldFacing(2).toYRot(), 12.0F);
                 });
-                next(120);
+                next(server, 140);
                 return;
             }
             case 4: {
@@ -274,7 +295,7 @@ public final class ClientDemo {
                     double[] ahead = c.worldXZ(p.padU + 6, p.padV + CoursePlan.PAD_REF);
                     lookFrom(server, centre[0], c.groundTopY(), centre[1], ahead[0], ahead[1], 8.0F);
                 });
-                next(140);
+                next(server, 140);
                 return;
             }
             case 5: {
@@ -288,14 +309,14 @@ public final class ClientDemo {
                     if (error != null) throw new IllegalStateException("bet refused: " + error);
                     s.sendInfo(sp, true);
                 });
-                next(50);
+                next(server, 60);
                 return;
             }
             case 6: {
                 if (mc.screen == null) throw new IllegalStateException("the betting screen did not open");
                 log("screen: " + mc.screen.getClass().getSimpleName());
                 shot(mc, "betting_screen");
-                next(10);
+                next(server, 10);
                 return;
             }
             case 7: {
@@ -310,7 +331,7 @@ public final class ClientDemo {
                     double[] gates = s.geo.world(startS - 1.0D, s.laneMax / 2.0D - 2.0D);
                     lookFrom(server, cam[0], c.groundTopY(), cam[1], gates[0], gates[1], 4.0F);
                 });
-                next(170);
+                next(server, 170);
                 return;
             }
             case 8: {
@@ -319,23 +340,33 @@ public final class ClientDemo {
                     RaceSession s = session;
                     Racecourse c = course;
                     if (s.phase() != RaceSession.Phase.GATE_IN) log("WARNING: expected GATE_IN at the gate screenshot but the phase is " + s.phase());
-                    // ゴール前の外ラチ沿いから、直線を向いて見る
+                    // ゴールを少し過ぎた外ラチ沿いから、ゴール板と最後の直線を見る
                     double finish = c.plan().finishS();
-                    double[] cam = s.geo.world(finish - 4.0D, s.laneMax + 2.6D);
-                    double[] target = s.geo.world(finish - 26.0D, s.laneMax / 2.0D);
-                    lookFrom(server, cam[0], c.groundTopY(), cam[1], target[0], target[1], 2.0F);
+                    double[] cam = s.geo.world(finish + 5.0D, s.laneMax + 2.6D);
+                    double[] target = s.geo.world(finish - 16.0D, s.laneMax * 0.4D);
+                    lookFrom(server, cam[0], c.groundTopY(), cam[1], target[0], target[1], 3.0F);
                 });
-                next(20);
+                next(server, 20);
                 return;
             }
             case 9: {
-                // レース中: 馬がカメラの前に来たら撮る (最大 5 枚)。結果が出たら次へ
+                // レース中: 馬がゴール前に来たら撮る (1周目に 2 枚まで、最後の直線で 4 枚まで、先頭のゴール直後に 1 枚)
                 poll(server);
-                sinceRaceShot++;
-                if ("RUNNING".equals(phase) && horsesNear && sinceRaceShot > 14 && raceShots < 5) {
-                    raceShots++;
-                    sinceRaceShot = 0;
-                    shot(mc, "race_" + raceShots);
+                int now = server.getTickCount();
+                if ("RUNNING".equals(phase)) {
+                    boolean last = leaderRemaining < 200.0D;
+                    if (anyFinished && !finishShot) {
+                        finishShot = true;
+                        lastRaceShot = now;
+                        shot(mc, "race_goal");
+                    } else if (horsesNear && now - lastRaceShot >= 10 && (last ? finalShots < 4 : earlyShots < 2)) {
+                        lastRaceShot = now;
+                        if (last) {
+                            shot(mc, "race_final_" + (++finalShots));
+                        } else {
+                            shot(mc, "race_early_" + (++earlyShots));
+                        }
+                    }
                 }
                 if ("RESULT".equals(phase) || "DONE".equals(phase)) {
                     onServer(server, () -> {
@@ -351,12 +382,12 @@ public final class ClientDemo {
                         sb.append(" balance ").append(KeibaSavedData.get(server).getBalance(player(server).getUUID()));
                         log(sb.toString());
                     });
-                    next(80);
+                    next(server, 80);
                 }
                 return;
             }
             case 10: {
-                if (raceShots == 0) log("WARNING: no screenshot was taken during the race");
+                if (earlyShots + finalShots == 0) log("WARNING: no screenshot was taken during the race");
                 shot(mc, "result");
                 onServer(server, () -> {
                     // 競走馬を 1 頭出して乗る (騎乗中の画面表示の確認)
@@ -378,19 +409,19 @@ public final class ClientDemo {
                     if (!sp.startRiding(horse, true)) throw new IllegalStateException("could not mount the racehorse");
                     mount = horse;
                 });
-                next(40);
+                next(server, 40);
                 return;
             }
             case 11: {
                 if (mc.player.getVehicle() == null) throw new IllegalStateException("the client does not show the player riding");
                 mc.options.keyUp.setDown(true);
-                next(50);
+                next(server, 50);
                 return;
             }
             case 12: {
                 shot(mc, "riding_first_person");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                next(30);
+                next(server, 30);
                 return;
             }
             case 13: {
@@ -400,7 +431,7 @@ public final class ClientDemo {
                     log("ridden horse is now at " + (int) horse.getX() + ", " + (int) horse.getZ() + " (stamina " + horse.getStamina() + ")");
                 }
                 mc.options.keyUp.setDown(false);
-                next(40);
+                next(server, 40);
                 return;
             }
             default:
@@ -420,12 +451,21 @@ public final class ClientDemo {
                 phase = s.phase().name();
                 double finish = c.plan().finishS();
                 boolean near = false;
+                boolean finished = false;
+                double best = 0.0D;
                 for (RaceEntry e : s.entries) {
-                    if (e.horse == null || e.finished || e.out()) continue;
-                    double ahead = s.geo.delta(e.lastS, finish - 4.0D);
-                    if (ahead > 2.0D && ahead < 40.0D) near = true;
+                    if (e.horse == null || e.out()) continue;
+                    if (e.finished) {
+                        finished = true;
+                        continue;
+                    }
+                    best = Math.max(best, e.distRun);
+                    double ahead = s.geo.delta(e.lastS, finish);
+                    if (ahead > 0.5D && ahead < 36.0D) near = true;
                 }
                 horsesNear = near;
+                anyFinished = finished;
+                leaderRemaining = finished ? 0.0D : s.distance - best;
             } catch (RuntimeException e) {
                 serverError = "status poll: " + e;
             }
