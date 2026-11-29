@@ -17,10 +17,12 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = KeibaCraft.MODID, value = Dist.CLIENT)
 public final class ClientHooks {
     public static final String CATEGORY = "key.categories.keibacraft";
+    // 初期設定のキーは、バニラ (X = クリエイティブのホットバー読み込み) や
+    // 影MOD の Oculus / Iris (R = シェーダーの再読み込み、K、O) と重ならないものにしてある。
     /** 抑える (スタミナ温存) */
-    public static final KeyMapping KEY_HOLD = new KeyMapping("key.keibacraft.hold", GLFW.GLFW_KEY_X, CATEGORY);
+    public static final KeyMapping KEY_HOLD = new KeyMapping("key.keibacraft.hold", GLFW.GLFW_KEY_G, CATEGORY);
     /** ムチ */
-    public static final KeyMapping KEY_WHIP = new KeyMapping("key.keibacraft.whip", GLFW.GLFW_KEY_R, CATEGORY);
+    public static final KeyMapping KEY_WHIP = new KeyMapping("key.keibacraft.whip", GLFW.GLFW_KEY_V, CATEGORY);
     /** 出馬表・馬券購入画面 */
     public static final KeyMapping KEY_PROGRAM = new KeyMapping("key.keibacraft.program", GLFW.GLFW_KEY_B, CATEGORY);
 

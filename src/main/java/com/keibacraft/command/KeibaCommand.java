@@ -193,7 +193,7 @@ public final class KeibaCommand {
         line(src, "  種類: win単勝 place複勝 quinella馬連 exacta馬単 wide trio3連複 trifecta3連単", ChatFormatting.GRAY);
         line(src, "/keiba wallet … 所持金  /keiba exchange buy|sell <個数> … アイテムと両替", ChatFormatting.WHITE);
         line(src, "/keiba horse info / name <名前>  /keiba roster … 所属馬の一覧", ChatFormatting.WHITE);
-        line(src, "騎乗中: 前進=馬なり / ダッシュ=追う / 抑えるキー(X) / ムチのキー(R)", ChatFormatting.AQUA);
+        line(src, "騎乗中: 前進=馬なり / ダッシュ=追う / 抑える=G / ムチ=V / 出馬表=B (操作設定で変更可)", ChatFormatting.AQUA);
         return 1;
     }
 
