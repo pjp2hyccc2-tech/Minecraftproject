@@ -1,7 +1,6 @@
 package com.keibacraft.gametest;
 
 import com.keibacraft.KeibaCraft;
-import com.keibacraft.core.BetType;
 import com.keibacraft.core.CoursePlan;
 import com.keibacraft.core.Surface;
 import com.keibacraft.core.TrackGeometry;
@@ -17,7 +16,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -250,9 +248,15 @@ public final class ClientDemo {
             }
             case 2: {
                 onServer(server, () -> {
-                    // 向こう正面の上空から、競馬場全体を見下ろす
                     Racecourse c = course;
                     ServerPlayer sp = player(server);
+                    // ふだん使うコマンドをひととおり
+                    command(server, sp, "keiba help");
+                    command(server, sp, "keiba kit");
+                    command(server, sp, "keiba course list");
+                    command(server, sp, "keiba wallet");
+                    command(server, sp, "keiba roster");
+                    // 向こう正面の上空から、競馬場全体を見下ろす
                     sp.getAbilities().flying = true;
                     sp.onUpdateAbilities();
                     CoursePlan p = c.plan();
@@ -269,12 +273,8 @@ public final class ClientDemo {
             case 3: {
                 shot(mc, "course_overview");
                 onServer(server, () -> {
-                    // スタンド 2階のデッキから (/keiba course tp と同じ場所)
-                    Racecourse c = course;
-                    ServerLevel level = server.getLevel(c.dimension);
-                    int[] deck = c.plan().deckSpot();
-                    BlockPos pos = c.toWorld(deck[0], deck[1], deck[2]);
-                    player(server).teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, c.worldFacing(2).toYRot(), 12.0F);
+                    // スタンド 2階のデッキへ
+                    command(server, player(server), "keiba course tp " + COURSE_NAME);
                 });
                 next(server, 140);
                 return;
@@ -283,11 +283,11 @@ public final class ClientDemo {
                 shot(mc, "stand_view");
                 onServer(server, () -> {
                     Racecourse c = course;
-                    String error = RaceManager.startRace(server, c, Surface.TURF, 1000, 8);
-                    if (error != null) throw new IllegalStateException("race could not start: " + error);
+                    ServerPlayer sp = player(server);
+                    command(server, sp, "keiba race start turf 1000 8");
                     RaceSession s = RaceManager.session(c.name);
-                    if (s == null) throw new IllegalStateException("no session");
-                    if (s.phase() == RaceSession.Phase.ENTRY) s.skipPhase();
+                    if (s == null) throw new IllegalStateException("no session after /keiba race start");
+                    if (s.phase() == RaceSession.Phase.ENTRY) command(server, sp, "keiba race skip");
                     session = s;
                     // パドックのまん中から、周回する馬を見る
                     CoursePlan p = c.plan();
@@ -304,10 +304,15 @@ public final class ClientDemo {
                     RaceSession s = session;
                     ServerPlayer sp = player(server);
                     if (s.phase() != RaceSession.Phase.BETTING) throw new IllegalStateException("expected BETTING but the phase is " + s.phase());
-                    KeibaSavedData.get(server).setBalance(sp.getUUID(), 50000L);
-                    String error = s.placeBet(sp, BetType.WIN, new int[]{3}, 500);
-                    if (error != null) throw new IllegalStateException("bet refused: " + error);
-                    s.sendInfo(sp, true);
+                    command(server, sp, "keiba wallet set @s 50000");
+                    command(server, sp, "keiba odds");
+                    command(server, sp, "keiba bet win 500 3");
+                    command(server, sp, "keiba bet quinella 300 1 2");
+                    command(server, sp, "keiba bet trifecta 100 3 1 2");
+                    long balance = KeibaSavedData.get(server).getBalance(sp.getUUID());
+                    if (balance != 50000L - 900L) throw new IllegalStateException("unexpected balance after betting: " + balance);
+                    // 購入画面を開く
+                    command(server, sp, "keiba bet");
                 });
                 next(server, 60);
                 return;
@@ -324,7 +329,7 @@ public final class ClientDemo {
                 onServer(server, () -> {
                     RaceSession s = session;
                     Racecourse c = course;
-                    s.skipPhase();
+                    command(server, player(server), "keiba race skip");
                     // ゲートの少し前から、ゲートに入った馬を見る
                     double startS = s.geo.wrap(c.plan().finishS() - s.distance);
                     double[] cam = s.geo.world(startS + 9.0D, s.laneMax / 2.0D);
@@ -381,6 +386,7 @@ public final class ClientDemo {
                         }
                         sb.append(" balance ").append(KeibaSavedData.get(server).getBalance(player(server).getUUID()));
                         log(sb.toString());
+                        command(server, player(server), "keiba course records");
                     });
                     next(server, 80);
                 }
@@ -408,6 +414,8 @@ public final class ClientDemo {
                     sp.teleportTo(level, xz[0], c.groundTopY(), xz[1], yaw, 0.0F);
                     if (!sp.startRiding(horse, true)) throw new IllegalStateException("could not mount the racehorse");
                     mount = horse;
+                    command(server, sp, "keiba horse info");
+                    command(server, sp, "keiba horse name デモゴウ");
                 });
                 next(server, 40);
                 return;

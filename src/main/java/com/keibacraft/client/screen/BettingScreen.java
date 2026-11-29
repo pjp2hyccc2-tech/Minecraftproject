@@ -30,6 +30,9 @@ public class BettingScreen extends Screen {
     private static final int H = 226;
     private static final int ROW_H = 9;
     private static final int TABLE_Y = 31;
+    /** 出馬表の左端から、単勝・複勝の欄の右端までの幅 */
+    private static final int ODDS_WIN_RIGHT = 222;
+    private static final int ODDS_PLACE_RIGHT = 250;
     private static final String[] PHASE_LABEL = {"出走受付中", "馬券発売中", "ゲートイン (発売締切)", "レース中", "確定", "終了"};
 
     private int left;
@@ -237,8 +240,9 @@ public class BettingScreen extends Screen {
         g.drawString(this.font, "騎手", tx + 104, hy, 0x99CC99);
         g.drawString(this.font, "脚質", tx + 158, hy, 0x99CC99);
         g.drawString(this.font, "調", tx + 184, hy, 0x99CC99);
-        g.drawString(this.font, "単勝", tx + 198, hy, 0x99CC99);
-        g.drawString(this.font, "複勝", tx + 226, hy, 0x99CC99);
+        // 単勝・複勝の欄は右ぞろえ (けた数の多いオッズが隣の欄にくっつかないように)
+        g.drawString(this.font, "単勝", tx + ODDS_WIN_RIGHT - this.font.width("単勝"), hy, 0x99CC99);
+        g.drawString(this.font, "複勝", tx + ODDS_PLACE_RIGHT - this.font.width("複勝"), hy, 0x99CC99);
         double[] p = new double[info.probs.length];
         for (int i = 0; i < p.length; i++) p[i] = info.probs[i];
         int hover = this.rowAt(mouseX, mouseY, info);
@@ -259,18 +263,23 @@ public class BettingScreen extends Screen {
             HorseStats st = HorseStats.fromArray(e.stats);
             g.drawString(this.font, st.style.label, tx + 158, ry, 0xDDDDDD);
             g.drawString(this.font, conditionMark(e.condition), tx + 185, ry, conditionColor(e.condition));
+            // 2 頭以上を選ぶ馬券で選んだ馬は、複勝の欄に「○」や着順を出す
+            boolean marked = pick >= 0 && this.type.picks > 1;
             if (e.out) {
-                g.drawString(this.font, "取消", tx + 198, ry, 0xFF5555);
+                g.drawString(this.font, "取消", tx + ODDS_WIN_RIGHT - this.font.width("取消"), ry, 0xFF5555);
             } else if (p.length >= e.number && e.number >= 1) {
                 double win = OddsCalculator.oddsFor(BetType.WIN, new int[]{e.number}, p, info.placeCount, info.takeout);
-                g.drawString(this.font, RaceUtil.oddsText(win), tx + 198, ry, win < 5.0D ? 0xFF7777 : (win < 10.0D ? 0xFFDD77 : 0xFFFFFF));
-                if (this.typeOnSale(info, BetType.PLACE)) {
+                String winText = RaceUtil.oddsShort(win);
+                g.drawString(this.font, winText, tx + ODDS_WIN_RIGHT - this.font.width(winText), ry, win < 5.0D ? 0xFF7777 : (win < 10.0D ? 0xFFDD77 : 0xFFFFFF));
+                if (!marked && this.typeOnSale(info, BetType.PLACE)) {
                     double place = OddsCalculator.oddsFor(BetType.PLACE, new int[]{e.number}, p, info.placeCount, info.takeout);
-                    g.drawString(this.font, RaceUtil.oddsText(place), tx + 226, ry, 0xCCCCCC);
+                    String placeText = RaceUtil.oddsShort(place);
+                    g.drawString(this.font, placeText, tx + ODDS_PLACE_RIGHT - this.font.width(placeText), ry, 0xCCCCCC);
                 }
             }
-            if (pick >= 0 && this.type.picks > 1) {
-                g.drawString(this.font, this.type.ordered ? (pick + 1) + "着" : "○", x + 246, ry, 0xFFFF55);
+            if (marked) {
+                String mark = this.type.ordered ? (pick + 1) + "着" : "○";
+                g.drawString(this.font, mark, tx + ODDS_PLACE_RIGHT - this.font.width(mark), ry, 0xFFFF55);
             }
         }
         if (info.entries.isEmpty()) {

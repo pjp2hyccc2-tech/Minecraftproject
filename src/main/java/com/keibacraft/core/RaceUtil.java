@@ -95,4 +95,9 @@ public final class RaceUtil {
         long x = Math.round(odds * 10.0);
         return (x / 10) + "." + (x % 10);
     }
+
+    /** 表に並べるための短い表示。100 倍以上は小数を省く (例: 12.3 / 200) */
+    public static String oddsShort(double odds) {
+        return odds >= 99.95D ? Long.toString(Math.round(odds)) : oddsText(odds);
+    }
 }
