@@ -1,0 +1,27 @@
+# Gradle
+/.gradle/
+/build/
+
+# 開発用の実行フォルダ
+/run/
+/run-data/
+
+# IDE
+/.idea/
+*.iml
+*.ipr
+*.iws
+/out/
+/.classpath
+/.project
+/.settings/
+/bin/
+/.vscode/
+
+# Python
+__pycache__/
+/tools/dev/out/
+
+# OS
+.DS_Store
+Thumbs.db

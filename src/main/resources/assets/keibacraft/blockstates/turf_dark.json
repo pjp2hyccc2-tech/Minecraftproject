@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "keibacraft:block/turf_dark"
+      },
+      {
+        "model": "keibacraft:block/turf_dark",
+        "y": 90
+      },
+      {
+        "model": "keibacraft:block/turf_dark",
+        "y": 180
+      },
+      {
+        "model": "keibacraft:block/turf_dark",
+        "y": 270
+      }
+    ]
+  }
+}

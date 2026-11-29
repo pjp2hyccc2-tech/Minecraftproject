@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "keibacraft:block/goal_board"
+    },
+    "facing=east": {
+      "model": "keibacraft:block/goal_board",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "keibacraft:block/goal_board",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "keibacraft:block/goal_board",
+      "y": 270
+    }
+  }
+}

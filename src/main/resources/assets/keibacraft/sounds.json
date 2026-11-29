@@ -1,0 +1,42 @@
+{
+  "fanfare": {
+    "subtitle": "subtitles.keibacraft.fanfare",
+    "sounds": [
+      {
+        "name": "keibacraft:fanfare"
+      }
+    ]
+  },
+  "fanfare_graded": {
+    "subtitle": "subtitles.keibacraft.fanfare_graded",
+    "sounds": [
+      {
+        "name": "keibacraft:fanfare_graded"
+      }
+    ]
+  },
+  "gate_open": {
+    "subtitle": "subtitles.keibacraft.gate_open",
+    "sounds": [
+      {
+        "name": "keibacraft:gate_open"
+      }
+    ]
+  },
+  "crowd_cheer": {
+    "subtitle": "subtitles.keibacraft.crowd_cheer",
+    "sounds": [
+      {
+        "name": "keibacraft:crowd_cheer"
+      }
+    ]
+  },
+  "whip": {
+    "subtitle": "subtitles.keibacraft.whip",
+    "sounds": [
+      {
+        "name": "keibacraft:whip"
+      }
+    ]
+  }
+}

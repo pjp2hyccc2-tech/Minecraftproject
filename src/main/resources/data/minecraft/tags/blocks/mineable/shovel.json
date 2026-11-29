@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "keibacraft:turf_light",
+    "keibacraft:turf_dark",
+    "keibacraft:dirt_track"
+  ]
+}

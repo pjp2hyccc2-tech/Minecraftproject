@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "keibacraft:block/betting_terminal_top",
+    "bottom": "keibacraft:block/betting_terminal_top",
+    "side": "keibacraft:block/betting_terminal_side",
+    "front": "keibacraft:block/betting_terminal_front"
+  }
+}

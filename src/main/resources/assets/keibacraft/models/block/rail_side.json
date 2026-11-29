@@ -1,0 +1,68 @@
+{
+  "textures": {
+    "texture": "keibacraft:block/rail",
+    "particle": "keibacraft:block/rail"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        12,
+        0
+      ],
+      "to": [
+        10,
+        15,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            1,
+            10,
+            4
+          ],
+          "texture": "#texture",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0,
+            1,
+            6,
+            4
+          ],
+          "texture": "#texture"
+        },
+        "east": {
+          "uv": [
+            10,
+            1,
+            16,
+            4
+          ],
+          "texture": "#texture"
+        },
+        "up": {
+          "uv": [
+            6,
+            0,
+            10,
+            6
+          ],
+          "texture": "#texture"
+        },
+        "down": {
+          "uv": [
+            6,
+            0,
+            10,
+            6
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

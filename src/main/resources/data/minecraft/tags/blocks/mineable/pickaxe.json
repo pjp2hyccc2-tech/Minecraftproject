@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "keibacraft:rail",
+    "keibacraft:finish_post",
+    "keibacraft:goal_board",
+    "keibacraft:furlong_pole",
+    "keibacraft:track_lamp",
+    "keibacraft:betting_terminal"
+  ]
+}

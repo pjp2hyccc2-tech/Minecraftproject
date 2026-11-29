@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="keibacraft"
+version="1.0.0"
+displayName="KeibaCraft (競馬クラフト)"
+authors="KeibaCraft"
+description='''
+Minecraft の中で競馬が遊べる MOD。
+競馬場の自動建設、AI 騎手のレース、自分で騎乗して出走、7種類の馬券、マルチプレイ対応。
+/keiba help でコマンド一覧。
+'''
+
+[[dependencies.keibacraft]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.keibacraft]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"

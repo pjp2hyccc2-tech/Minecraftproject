@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "keibacraft:block/betting_terminal"
+    },
+    "facing=east": {
+      "model": "keibacraft:block/betting_terminal",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "keibacraft:block/betting_terminal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "keibacraft:block/betting_terminal",
+      "y": 270
+    }
+  }
+}

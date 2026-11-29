@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "keibacraft:block/turf_dark_top",
+    "side": "keibacraft:block/turf_dark_side",
+    "bottom": "minecraft:block/dirt"
+  }
+}
